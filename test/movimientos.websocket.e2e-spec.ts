@@ -17,8 +17,10 @@ import { TipoMovimiento } from '../src/entidades/tipo-movimiento.enum';
 import { MovimientoRespuesta } from '../src/movimientos/movimiento-respuesta';
 import { MovimientosController } from '../src/movimientos/movimientos.controller';
 import {
+  EXISTENCIAS_ACTUALIZADAS_EVENT,
   MOVIMIENTO_REGISTRADO_EVENT,
   MovimientosGateway,
+  NotificacionExistencias,
   NotificacionMovimiento,
 } from '../src/movimientos/movimientos.gateway';
 import { MovimientosService } from '../src/movimientos/movimientos.service';
@@ -31,6 +33,7 @@ const MOVIMIENTO: MovimientoRespuesta = {
   cantidad: 5,
   fecha: new Date('2026-04-01T10:00:00.000Z'),
   producto: { id: 3, nombre: 'Arroz' },
+  stockActual: 15,
   usuario: { id: 5, correo: 'bodeguero@ejemplo.com', rol: Rol.BODEGUERO },
 };
 
@@ -142,6 +145,24 @@ describe('Notificaciones de movimientos por WebSocket', () => {
     await expect(notificacion).resolves.toEqual({
       tipo: TipoMovimiento.ENTRADA,
       producto: { id: 3, nombre: 'Arroz' },
+    });
+  });
+
+  it('emite las existencias actualizadas solo después de registrar el movimiento', async () => {
+    const socket = await conectar(tokenDe(Rol.CONSULTOR));
+    const notificacion = new Promise<NotificacionExistencias>((resolve) => {
+      socket.once(EXISTENCIAS_ACTUALIZADAS_EVENT, resolve);
+    });
+
+    await request(app.getHttpServer())
+      .post('/movimientos/entradas')
+      .set('Authorization', `Bearer ${tokenDe()}`)
+      .send({ productoId: 3, cantidad: 5 })
+      .expect(201);
+
+    await expect(notificacion).resolves.toEqual({
+      producto: { id: 3, nombre: 'Arroz' },
+      stockActual: 15,
     });
   });
 

@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  Optional,
   Param,
   ParseIntPipe,
   Post,
@@ -34,6 +35,7 @@ import { CrearMovimientoDto } from './dto/crear-movimiento.dto';
 import { MovimientoRespuesta } from './movimiento-respuesta';
 import { MovimientosGateway } from './movimientos.gateway';
 import { MovimientosService } from './movimientos.service';
+import { ComprobanteMovimientoService } from './comprobante-movimiento.service';
 
 @ApiTags('movimientos')
 @ApiBearerAuth()
@@ -43,6 +45,8 @@ export class MovimientosController {
   constructor(
     private readonly movimientosService: MovimientosService,
     private readonly movimientosGateway: MovimientosGateway,
+    @Optional()
+    private readonly comprobanteService?: ComprobanteMovimientoService,
   ) {}
 
   @Post('entradas')
@@ -65,6 +69,8 @@ export class MovimientosController {
       usuario.id,
     );
     this.movimientosGateway.notificarMovimientoRegistrado(movimiento);
+    this.movimientosGateway.notificarExistenciasActualizadas?.(movimiento);
+    await this.comprobanteService?.enviar(movimiento);
     return movimiento;
   }
 
@@ -88,6 +94,8 @@ export class MovimientosController {
       usuario.id,
     );
     this.movimientosGateway.notificarMovimientoRegistrado(movimiento);
+    this.movimientosGateway.notificarExistenciasActualizadas?.(movimiento);
+    await this.comprobanteService?.enviar(movimiento);
     return movimiento;
   }
 

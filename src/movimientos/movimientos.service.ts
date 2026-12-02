@@ -36,7 +36,7 @@ const SELECCION_MOVIMIENTO = {
   tipo: true,
   cantidad: true,
   fecha: true,
-  producto: { id: true, nombre: true },
+  producto: { id: true, nombre: true, stockActual: true },
   usuario: { id: true, correo: true, rol: true },
 } as const;
 
@@ -89,6 +89,10 @@ export class MovimientosService {
       }
 
       await this.actualizarStock(manager, tipo, producto.id, dto.cantidad);
+      producto.stockActual =
+        tipo === TipoMovimiento.ENTRADA
+          ? producto.stockActual + dto.cantidad
+          : producto.stockActual - dto.cantidad;
 
       const movimiento = manager.create(Movimiento, {
         tipo,
@@ -246,6 +250,7 @@ export class MovimientosService {
         id: movimiento.producto.id,
         nombre: movimiento.producto.nombre,
       },
+      stockActual: movimiento.producto.stockActual,
       usuario: {
         id: movimiento.usuario.id,
         correo: movimiento.usuario.correo,
