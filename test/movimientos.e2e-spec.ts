@@ -15,6 +15,7 @@ import { Rol } from '../src/entidades/rol.enum';
 import { TipoMovimiento } from '../src/entidades/tipo-movimiento.enum';
 import { MovimientoRespuesta } from '../src/movimientos/movimiento-respuesta';
 import { MovimientosController } from '../src/movimientos/movimientos.controller';
+import { MovimientosGateway } from '../src/movimientos/movimientos.gateway';
 import { MovimientosService } from '../src/movimientos/movimientos.service';
 
 const TEST_SECRET = 'test-secret-with-at-least-thirty-two-characters';
@@ -59,6 +60,7 @@ describe('Movimientos (e2e HTTP, servicio simulado)', () => {
     findAll: jest.Mock;
     findOne: jest.Mock;
   };
+  let gateway: { notificarMovimientoRegistrado: jest.Mock };
   let bodeguero: string;
   let admin: string;
   let consultor: string;
@@ -69,6 +71,7 @@ describe('Movimientos (e2e HTTP, servicio simulado)', () => {
       findAll: jest.fn().mockResolvedValue([MOVIMIENTO]),
       findOne: jest.fn().mockResolvedValue(MOVIMIENTO),
     };
+    gateway = { notificarMovimientoRegistrado: jest.fn() };
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [
         PassportModule,
@@ -81,6 +84,7 @@ describe('Movimientos (e2e HTTP, servicio simulado)', () => {
       providers: [
         JwtStrategy,
         { provide: MovimientosService, useValue: servicio },
+        { provide: MovimientosGateway, useValue: gateway },
         {
           provide: ConfigService,
           useValue: new ConfigService({ JWT_SECRET: TEST_SECRET }),
@@ -111,6 +115,7 @@ describe('Movimientos (e2e HTTP, servicio simulado)', () => {
     servicio.crear.mockClear().mockResolvedValue(MOVIMIENTO);
     servicio.findAll.mockClear().mockResolvedValue([MOVIMIENTO]);
     servicio.findOne.mockClear().mockResolvedValue(MOVIMIENTO);
+    gateway.notificarMovimientoRegistrado.mockClear();
   });
 
   describe('autenticación', () => {
@@ -188,6 +193,9 @@ describe('Movimientos (e2e HTTP, servicio simulado)', () => {
         ...MOVIMIENTO,
         fecha: MOVIMIENTO.fecha.toISOString(),
       });
+      expect(gateway.notificarMovimientoRegistrado).toHaveBeenCalledWith(
+        MOVIMIENTO,
+      );
     });
 
     it('registra una salida con el tipo de la ruta', async () => {
@@ -201,6 +209,9 @@ describe('Movimientos (e2e HTTP, servicio simulado)', () => {
         TipoMovimiento.SALIDA,
         { productoId: 3, cantidad: 2 },
         5,
+      );
+      expect(gateway.notificarMovimientoRegistrado).toHaveBeenCalledWith(
+        MOVIMIENTO,
       );
     });
 
@@ -268,6 +279,7 @@ describe('Movimientos (e2e HTTP, servicio simulado)', () => {
       expect(messageFrom(response.body)).toBe(
         'Stock insuficiente para registrar la salida',
       );
+      expect(gateway.notificarMovimientoRegistrado).not.toHaveBeenCalled();
     });
   });
 
