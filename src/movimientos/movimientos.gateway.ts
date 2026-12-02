@@ -11,10 +11,16 @@ import { JwtStrategy } from '../auth/jwt.strategy';
 import { MovimientoRespuesta } from './movimiento-respuesta';
 
 export const MOVIMIENTO_REGISTRADO_EVENT = 'movimientoRegistrado';
+export const EXISTENCIAS_ACTUALIZADAS_EVENT = 'existenciasActualizadas';
 
 export interface NotificacionMovimiento {
   tipo: MovimientoRespuesta['tipo'];
   producto: MovimientoRespuesta['producto'];
+}
+
+export interface NotificacionExistencias {
+  producto: MovimientoRespuesta['producto'];
+  stockActual: number;
 }
 
 @WebSocketGateway({ namespace: '/movimientos' })
@@ -54,6 +60,21 @@ export class MovimientosGateway
     };
     for (const socketId of this.conexiones) {
       this.server.to(socketId).emit(MOVIMIENTO_REGISTRADO_EVENT, notificacion);
+    }
+  }
+
+  notificarExistenciasActualizadas(movimiento: MovimientoRespuesta): void {
+    if (movimiento.stockActual === undefined) {
+      return;
+    }
+    const notificacion: NotificacionExistencias = {
+      producto: movimiento.producto,
+      stockActual: movimiento.stockActual,
+    };
+    for (const socketId of this.conexiones) {
+      this.server
+        .to(socketId)
+        .emit(EXISTENCIAS_ACTUALIZADAS_EVENT, notificacion);
     }
   }
 

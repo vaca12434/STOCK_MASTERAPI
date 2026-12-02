@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Rol } from '../entidades/rol.enum';
 import { TipoMovimiento } from '../entidades/tipo-movimiento.enum';
 
@@ -46,6 +46,11 @@ export class MovimientoRespuesta {
 
   @ApiProperty({ type: ProductoMovimiento, description: 'Producto afectado' })
   producto!: ProductoMovimiento;
+
+  @ApiPropertyOptional({
+    description: 'Existencias del producto después del movimiento',
+  })
+  stockActual?: number;
 
   @ApiProperty({
     type: UsuarioMovimiento,

@@ -1,4 +1,3 @@
-
 export type JwtExpiration = `${number}${'s' | 'm' | 'h' | 'd'}`;
 
 export interface AppEnvironment {
@@ -14,6 +13,12 @@ export interface AppEnvironment {
   ADMIN_EMAIL: string;
   ADMIN_PASSWORD: string;
   NODE_ENV?: string;
+  SMTP_HOST?: string;
+  SMTP_PUERTO?: number;
+  SMTP_SEGURO?: boolean;
+  SMTP_USUARIO?: string;
+  SMTP_CONTRASENA?: string;
+  SMTP_REMITENTE?: string;
 }
 
 function requiredString(env: Record<string, unknown>, name: string): string {
@@ -117,6 +122,27 @@ export function validateEnvironment(
     );
   }
 
+  const smtpPortValue =
+    typeof env.SMTP_PUERTO === 'string' && env.SMTP_PUERTO.trim().length > 0
+      ? positiveInteger(env.SMTP_PUERTO, 'SMTP_PUERTO')
+      : undefined;
+  const smtpSecureValue =
+    env.SMTP_SEGURO === 'true'
+      ? true
+      : env.SMTP_SEGURO === 'false'
+        ? false
+        : undefined;
+
+  if (
+    env.SMTP_SEGURO !== undefined &&
+    env.SMTP_SEGURO !== 'true' &&
+    env.SMTP_SEGURO !== 'false'
+  ) {
+    throw new Error(
+      'La variable de entorno SMTP_SEGURO debe ser true o false.',
+    );
+  }
+
   return {
     PUERTO: positiveInteger(requiredString(env, 'PUERTO'), 'PUERTO'),
     DB_HOST: requiredString(env, 'DB_HOST'),
@@ -130,5 +156,19 @@ export function validateEnvironment(
     ADMIN_EMAIL: requiredAdminEmail(env),
     ADMIN_PASSWORD: requiredAdminPassword(env),
     ...(typeof nodeEnv === 'string' ? { NODE_ENV: nodeEnv } : {}),
+    ...(typeof env.SMTP_HOST === 'string' && env.SMTP_HOST.trim()
+      ? { SMTP_HOST: env.SMTP_HOST.trim() }
+      : {}),
+    ...(smtpPortValue !== undefined ? { SMTP_PUERTO: smtpPortValue } : {}),
+    ...(smtpSecureValue !== undefined ? { SMTP_SEGURO: smtpSecureValue } : {}),
+    ...(typeof env.SMTP_USUARIO === 'string' && env.SMTP_USUARIO.trim()
+      ? { SMTP_USUARIO: env.SMTP_USUARIO.trim() }
+      : {}),
+    ...(typeof env.SMTP_CONTRASENA === 'string'
+      ? { SMTP_CONTRASENA: env.SMTP_CONTRASENA }
+      : {}),
+    ...(typeof env.SMTP_REMITENTE === 'string' && env.SMTP_REMITENTE.trim()
+      ? { SMTP_REMITENTE: env.SMTP_REMITENTE.trim() }
+      : {}),
   };
 }
