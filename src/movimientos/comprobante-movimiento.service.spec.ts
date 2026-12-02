@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import nodemailer from 'nodemailer';
 import { Rol } from '../entidades/rol.enum';
@@ -26,7 +27,12 @@ const MOVIMIENTO = {
 
 describe('ComprobanteMovimientoService', () => {
   it('genera y envía un comprobante HTML con los datos del movimiento', async () => {
-    const sendMail = jest.fn().mockResolvedValue({ messageId: 'test' });
+    const sendMail = jest
+      .fn<
+        Promise<{ messageId: string }>,
+        [{ html: string; to: string; subject: string }]
+      >()
+      .mockResolvedValue({ messageId: 'test' });
     jest.mocked(nodemailer.createTransport).mockReturnValue({
       sendMail,
     } as never);
@@ -43,11 +49,7 @@ describe('ComprobanteMovimientoService', () => {
     await service.enviar(MOVIMIENTO);
 
     expect(sendMail).toHaveBeenCalledTimes(1);
-    const mensaje = sendMail.mock.calls[0][0] as {
-      html: string;
-      to: string;
-      subject: string;
-    };
+    const mensaje = sendMail.mock.calls[0][0];
     expect(mensaje.to).toBe('bodeguero@ejemplo.com');
     expect(mensaje.subject).toContain('entrada');
     expect(mensaje.html).toContain('Arroz &amp; granos');
@@ -81,5 +83,91 @@ describe('ComprobanteMovimientoService', () => {
     );
 
     await expect(service.enviar(MOVIMIENTO)).resolves.toBeUndefined();
+  });
+
+  it('envía alerta HTML al administrador cuando una salida agota el stock', async () => {
+    const sendMail = jest
+      .fn<
+        Promise<{ messageId: string }>,
+        [{ html: string; to: string; subject: string }]
+      >()
+      .mockResolvedValue({ messageId: 'test-alerta' });
+    jest.mocked(nodemailer.createTransport).mockReturnValue({
+      sendMail,
+    } as never);
+    const service = new ComprobanteMovimientoService(
+      new ConfigService({
+        SMTP_HOST: 'smtp.ejemplo.com',
+        SMTP_USUARIO: 'stockmaster@ejemplo.com',
+        ADMIN_EMAIL: 'admin@ejemplo.com',
+      }),
+    );
+
+    await service.enviarAlertaAgotamiento({
+      ...MOVIMIENTO,
+      tipo: TipoMovimiento.SALIDA,
+      stockActual: 0,
+    });
+
+    expect(sendMail).toHaveBeenCalledTimes(1);
+    const mensaje = sendMail.mock.calls[0][0];
+    expect(mensaje.to).toBe('admin@ejemplo.com');
+    expect(mensaje.subject).toContain('Arroz & granos');
+    expect(mensaje.html).toContain('Arroz &amp; granos');
+    expect(mensaje.html).toContain('existencias');
+    expect(mensaje.html).toContain('Stock actual: 0');
+  });
+
+  it.each([
+    ['una entrada', TipoMovimiento.ENTRADA, 0],
+    ['una salida con stock positivo', TipoMovimiento.SALIDA, 1],
+  ])('no envía alerta para %s', async (_caso, tipo, stockActual) => {
+    const sendMail = jest.fn();
+    jest.mocked(nodemailer.createTransport).mockReturnValue({
+      sendMail,
+    } as never);
+    const service = new ComprobanteMovimientoService(
+      new ConfigService({
+        SMTP_HOST: 'smtp.ejemplo.com',
+        ADMIN_EMAIL: 'admin@ejemplo.com',
+      }),
+    );
+
+    await service.enviarAlertaAgotamiento({
+      ...MOVIMIENTO,
+      tipo,
+      stockActual,
+    });
+
+    expect(sendMail).not.toHaveBeenCalled();
+  });
+
+  it('registra el error SMTP de la alerta sin propagarlo', async () => {
+    jest.mocked(nodemailer.createTransport).mockReturnValue({
+      sendMail: jest.fn().mockRejectedValue(new Error('SMTP fuera de línea')),
+    } as never);
+    const servicio = new ComprobanteMovimientoService(
+      new ConfigService({
+        SMTP_HOST: 'smtp.ejemplo.com',
+        ADMIN_EMAIL: 'admin@ejemplo.com',
+      }),
+    );
+    const errorLogger = jest
+      .spyOn(Logger.prototype, 'error')
+      .mockImplementation(() => undefined);
+
+    await expect(
+      servicio.enviarAlertaAgotamiento({
+        ...MOVIMIENTO,
+        tipo: TipoMovimiento.SALIDA,
+        stockActual: 0,
+      }),
+    ).resolves.toBeUndefined();
+
+    expect(errorLogger).toHaveBeenCalledWith(
+      expect.stringContaining('Fallo el envío de la alerta'),
+      expect.any(String),
+    );
+    errorLogger.mockRestore();
   });
 });

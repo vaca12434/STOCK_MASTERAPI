@@ -94,6 +94,12 @@ desborda la columna. Si no hay stock (409) o el producto no existe (404), no
 se inserta nada; si la escritura del movimiento falla, se revierte todo. Los
 movimientos no tienen endpoints de edición o borrado.
 
+Al registrar una salida que deja el stock exactamente en cero, se envía al
+`ADMIN_EMAIL` una alerta HTML con el nombre e identificador del producto. Las
+entradas y las salidas que dejan stock positivo no generan esta alerta. El
+correo utiliza el transportador SMTP existente; un fallo de envío se registra
+sin revertir el movimiento confirmado.
+
 ### Notificaciones en tiempo real
 
 Los clientes Socket.IO pueden conectarse al namespace `/movimientos` del mismo

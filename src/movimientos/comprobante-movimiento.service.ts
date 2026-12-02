@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import nodemailer, { Transporter } from 'nodemailer';
+import { TipoMovimiento } from '../entidades/tipo-movimiento.enum';
 import { MovimientoRespuesta } from './movimiento-respuesta';
 
 @Injectable()
@@ -64,9 +65,53 @@ export class ComprobanteMovimientoService {
     }
   }
 
+  async enviarAlertaAgotamiento(
+    movimiento: MovimientoRespuesta,
+  ): Promise<void> {
+    if (
+      movimiento.tipo !== TipoMovimiento.SALIDA ||
+      movimiento.stockActual !== 0
+    ) {
+      return;
+    }
+
+    const destinatario = this.config.get<string>('ADMIN_EMAIL')?.trim();
+    if (!destinatario || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(destinatario)) {
+      this.logger.warn(
+        `No se pudo enviar la alerta de existencias agotadas del movimiento ${movimiento.id}: ADMIN_EMAIL no es válido`,
+      );
+      return;
+    }
+
+    if (!this.transporter) {
+      this.logger.warn(
+        `No se pudo enviar la alerta de existencias agotadas del movimiento ${movimiento.id}: SMTP no está configurado`,
+      );
+      return;
+    }
+
+    try {
+      const remitente =
+        this.config.get<string>('SMTP_REMITENTE') ??
+        this.config.get<string>('SMTP_USUARIO');
+      await this.transporter.sendMail({
+        from: remitente,
+        to: destinatario,
+        subject: `Existencias agotadas: ${movimiento.producto.nombre}`,
+        html: this.generarHtmlAlertaAgotamiento(movimiento),
+      });
+    } catch (error: unknown) {
+      this.logger.error(
+        `Fallo el envío de la alerta de existencias agotadas del movimiento ${movimiento.id}`,
+        error instanceof Error ? error.stack : String(error),
+      );
+    }
+  }
+
   private generarHtml(movimiento: MovimientoRespuesta): string {
     const fecha = movimiento.fecha.toLocaleString('es-CO');
-    const tipo = movimiento.tipo === 'ENTRADA' ? 'Entrada' : 'Salida';
+    const tipo =
+      movimiento.tipo === TipoMovimiento.ENTRADA ? 'Entrada' : 'Salida';
     return [
       '<!doctype html>',
       '<html lang="es"><body>',
@@ -77,6 +122,20 @@ export class ComprobanteMovimientoService {
       `<li>Cantidad: ${movimiento.cantidad}</li>`,
       `<li>Fecha de registro: ${this.escapeHtml(fecha)}</li>`,
       '</ul>',
+      '</body></html>',
+    ].join('');
+  }
+
+  private generarHtmlAlertaAgotamiento(
+    movimiento: MovimientoRespuesta,
+  ): string {
+    return [
+      '<!doctype html>',
+      '<html lang="es"><body>',
+      '<h1>Existencias agotadas</h1>',
+      `<p>Las existencias del producto <strong>${this.escapeHtml(movimiento.producto.nombre)}</strong> se han agotado.</p>`,
+      `<p>Identificador del producto: ${movimiento.producto.id}</p>`,
+      '<p>Stock actual: 0</p>',
       '</body></html>',
     ].join('');
   }
