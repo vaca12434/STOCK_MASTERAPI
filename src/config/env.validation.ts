@@ -1,3 +1,4 @@
+
 export type JwtExpiration = `${number}${'s' | 'm' | 'h' | 'd'}`;
 
 export interface AppEnvironment {
@@ -10,6 +11,8 @@ export interface AppEnvironment {
   JWT_SECRET: string;
   JWT_EXPIRACION: JwtExpiration;
   DB_SINCRONIZAR: boolean;
+  ADMIN_EMAIL: string;
+  ADMIN_PASSWORD: string;
   NODE_ENV?: string;
 }
 
@@ -29,13 +32,43 @@ function requiredPassword(env: Record<string, unknown>): string {
   return value;
 }
 
+function requiredAdminPassword(env: Record<string, unknown>): string {
+  const value = env.ADMIN_PASSWORD;
+
+  if (typeof value !== 'string' || value.length === 0) {
+    throw new Error('La variable de entorno ADMIN_PASSWORD es obligatoria.');
+  }
+
+  const passwordBytes = Buffer.byteLength(value, 'utf8');
+
+  if (passwordBytes < 12 || passwordBytes > 72) {
+    throw new Error(
+      'ADMIN_PASSWORD debe tener entre 12 y 72 bytes para cumplir los requisitos de seguridad.',
+    );
+  }
+
+  return value;
+}
+
+function requiredAdminEmail(env: Record<string, unknown>): string {
+  const email = requiredString(env, 'ADMIN_EMAIL').toLowerCase();
+
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    throw new Error('La variable de entorno ADMIN_EMAIL no es válida.');
+  }
+
+  return email;
+}
+
 function positiveInteger(value: string, name: string): number {
   const parsed = Number(value);
+
   if (!Number.isSafeInteger(parsed) || parsed <= 0) {
     throw new Error(
       `La variable de entorno ${name} debe ser un entero positivo.`,
     );
   }
+
   return parsed;
 }
 
@@ -45,6 +78,7 @@ function parseJwtExpiration(value: string): JwtExpiration {
       'La variable de entorno JWT_EXPIRACION tiene un formato inválido.',
     );
   }
+
   return value as JwtExpiration;
 }
 
@@ -52,6 +86,7 @@ export function validateEnvironment(
   env: Record<string, unknown>,
 ): AppEnvironment {
   const jwtSecret = requiredString(env, 'JWT_SECRET');
+
   if (
     jwtSecret.length < 32 ||
     jwtSecret === 'REEMPLAZAR_POR_UN_SECRETO_SEGURO'
@@ -62,6 +97,7 @@ export function validateEnvironment(
   }
 
   const synchronizeValue = env.DB_SINCRONIZAR;
+
   if (synchronizeValue !== 'true' && synchronizeValue !== 'false') {
     throw new Error(
       'La variable de entorno DB_SINCRONIZAR debe ser true o false.',
@@ -69,6 +105,7 @@ export function validateEnvironment(
   }
 
   const nodeEnv = env.NODE_ENV;
+
   if (
     nodeEnv !== undefined &&
     nodeEnv !== 'development' &&
@@ -90,6 +127,8 @@ export function validateEnvironment(
     JWT_SECRET: jwtSecret,
     JWT_EXPIRACION: parseJwtExpiration(requiredString(env, 'JWT_EXPIRACION')),
     DB_SINCRONIZAR: synchronizeValue === 'true',
+    ADMIN_EMAIL: requiredAdminEmail(env),
+    ADMIN_PASSWORD: requiredAdminPassword(env),
     ...(typeof nodeEnv === 'string' ? { NODE_ENV: nodeEnv } : {}),
   };
 }

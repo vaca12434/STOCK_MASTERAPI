@@ -1,7 +1,14 @@
-import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
+
+import {
+  Column,
+  Entity,
+  PrimaryGeneratedColumn,
+  Index,
+} from 'typeorm';
 import { Rol } from './rol.enum';
 
 @Entity({ name: 'usuarios' })
+@Index('UQ_usuarios_un_admin', ['adminUnico'], { unique: true })
 export class Usuario {
   @PrimaryGeneratedColumn({ name: 'id', type: 'int', unsigned: true })
   id!: number;
@@ -19,4 +26,13 @@ export class Usuario {
     default: Rol.CONSULTOR,
   })
   rol!: Rol;
+
+  @Column({
+    name: 'admin_unico',
+    type: 'tinyint',
+    nullable: true,
+    asExpression: "CASE WHEN `rol` = 'ADMIN' THEN 1 ELSE NULL END",
+    generatedType: 'VIRTUAL',
+  })
+  adminUnico?: number | null;
 }
