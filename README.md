@@ -81,6 +81,16 @@ desborda la columna. Si no hay stock (409) o el producto no existe (404), no
 se inserta nada; si la escritura del movimiento falla, se revierte todo. Los
 movimientos no tienen endpoints de edición o borrado.
 
+### Notificaciones en tiempo real
+
+Los clientes Socket.IO pueden conectarse al namespace `/movimientos` del mismo
+servidor usando `auth: { token: '<JWT>' }`. El servidor valida firma,
+expiración, identidad y rol con la configuración JWT existente antes de aceptar
+la conexión. Las conexiones autenticadas con cualquiera de los roles actuales
+pueden recibir el evento `movimientoRegistrado`, cuyo contenido incluye `tipo`
+y `producto` (`id` y `nombre`). La notificación se emite únicamente después de
+que el registro transaccional del movimiento haya finalizado correctamente.
+
 ## Pruebas
 
 `npm run test:e2e` ejecuta pruebas HTTP con un repositorio de usuario en memoria

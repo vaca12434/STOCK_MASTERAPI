@@ -32,6 +32,7 @@ import { CurrentUser } from '../usuarios/current-user.decorator';
 import { ConsultarMovimientosDto } from './dto/consultar-movimientos.dto';
 import { CrearMovimientoDto } from './dto/crear-movimiento.dto';
 import { MovimientoRespuesta } from './movimiento-respuesta';
+import { MovimientosGateway } from './movimientos.gateway';
 import { MovimientosService } from './movimientos.service';
 
 @ApiTags('movimientos')
@@ -39,7 +40,10 @@ import { MovimientosService } from './movimientos.service';
 @Controller('movimientos')
 @UseGuards(AuthGuard('jwt'))
 export class MovimientosController {
-  constructor(private readonly movimientosService: MovimientosService) {}
+  constructor(
+    private readonly movimientosService: MovimientosService,
+    private readonly movimientosGateway: MovimientosGateway,
+  ) {}
 
   @Post('entradas')
   @UseGuards(AuthGuard('jwt'), RolesGuard)
@@ -51,15 +55,17 @@ export class MovimientosController {
   @ApiForbiddenResponse({ description: 'Se requiere el rol BODEGUERO' })
   @ApiNotFoundResponse({ description: 'El producto no existe' })
   @ApiConflictResponse({ description: 'Se excede el stock máximo' })
-  registrarEntrada(
+  async registrarEntrada(
     @Body() dto: CrearMovimientoDto,
     @CurrentUser() usuario: AuthenticatedUser,
   ): Promise<MovimientoRespuesta> {
-    return this.movimientosService.crear(
+    const movimiento = await this.movimientosService.crear(
       TipoMovimiento.ENTRADA,
       dto,
       usuario.id,
     );
+    this.movimientosGateway.notificarMovimientoRegistrado(movimiento);
+    return movimiento;
   }
 
   @Post('salidas')
@@ -72,15 +78,17 @@ export class MovimientosController {
   @ApiForbiddenResponse({ description: 'Se requiere el rol BODEGUERO' })
   @ApiNotFoundResponse({ description: 'El producto no existe' })
   @ApiConflictResponse({ description: 'Stock insuficiente' })
-  registrarSalida(
+  async registrarSalida(
     @Body() dto: CrearMovimientoDto,
     @CurrentUser() usuario: AuthenticatedUser,
   ): Promise<MovimientoRespuesta> {
-    return this.movimientosService.crear(
+    const movimiento = await this.movimientosService.crear(
       TipoMovimiento.SALIDA,
       dto,
       usuario.id,
     );
+    this.movimientosGateway.notificarMovimientoRegistrado(movimiento);
+    return movimiento;
   }
 
   @Get()
