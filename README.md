@@ -13,6 +13,12 @@ registro e inicio de sesión JWT, y el endpoint protegido `GET /usuarios/yo`.
 5. En desarrollo, define `NODE_ENV=development` para permitir
    `DB_SINCRONIZAR=true`. La sincronización está desactivada fuera de
    desarrollo; no se usa `dropSchema`.
+6. Configura `CORS_ORIGINS` con los orígenes web autorizados, separados por
+   comas y sin rutas (por ejemplo, `http://localhost:3000`). Si no se define en
+   desarrollo, solo se permite explícitamente ese origen local; en producción
+   es obligatorio definir la variable. CORS permite `GET`, `POST`, `PATCH`,
+   `DELETE` y `OPTIONS`, y las cabeceras `Authorization`, `Content-Type` y
+   `Accept`. No se habilitan credenciales.
 
 La aplicación valida las variables al iniciar y muestra el nombre de la
 variable faltante o inválida, nunca su valor secreto.

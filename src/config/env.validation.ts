@@ -12,6 +12,7 @@ export interface AppEnvironment {
   DB_SINCRONIZAR: boolean;
   ADMIN_EMAIL: string;
   ADMIN_PASSWORD: string;
+  CORS_ORIGINS: string[];
   NODE_ENV?: string;
   SMTP_HOST?: string;
   SMTP_PUERTO?: number;
@@ -87,6 +88,52 @@ function parseJwtExpiration(value: string): JwtExpiration {
   return value as JwtExpiration;
 }
 
+function parseCorsOrigins(env: Record<string, unknown>): string[] {
+  const value = env.CORS_ORIGINS;
+
+  if (typeof value !== 'string' || value.trim().length === 0) {
+    if (env.NODE_ENV === 'production') {
+      throw new Error(
+        'La variable de entorno CORS_ORIGINS es obligatoria en producción.',
+      );
+    }
+
+    return ['http://localhost:3000'];
+  }
+
+  const origins = value.split(',').map((origin) => origin.trim());
+
+  if (origins.some((origin) => origin.length === 0)) {
+    throw new Error(
+      'La variable de entorno CORS_ORIGINS contiene un origen vacío.',
+    );
+  }
+
+  for (const origin of origins) {
+    let parsedOrigin: URL;
+
+    try {
+      parsedOrigin = new URL(origin);
+    } catch {
+      throw new Error(
+        'La variable de entorno CORS_ORIGINS debe contener orígenes HTTP o HTTPS válidos.',
+      );
+    }
+
+    if (
+      (parsedOrigin.protocol !== 'http:' &&
+        parsedOrigin.protocol !== 'https:') ||
+      parsedOrigin.origin !== origin
+    ) {
+      throw new Error(
+        'La variable de entorno CORS_ORIGINS debe contener solo orígenes HTTP o HTTPS, sin rutas.',
+      );
+    }
+  }
+
+  return [...new Set(origins)];
+}
+
 export function validateEnvironment(
   env: Record<string, unknown>,
 ): AppEnvironment {
@@ -155,6 +202,7 @@ export function validateEnvironment(
     DB_SINCRONIZAR: synchronizeValue === 'true',
     ADMIN_EMAIL: requiredAdminEmail(env),
     ADMIN_PASSWORD: requiredAdminPassword(env),
+    CORS_ORIGINS: parseCorsOrigins(env),
     ...(typeof nodeEnv === 'string' ? { NODE_ENV: nodeEnv } : {}),
     ...(typeof env.SMTP_HOST === 'string' && env.SMTP_HOST.trim()
       ? { SMTP_HOST: env.SMTP_HOST.trim() }
