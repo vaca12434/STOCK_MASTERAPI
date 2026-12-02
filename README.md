@@ -19,6 +19,13 @@ registro e inicio de sesión JWT, y el endpoint protegido `GET /usuarios/yo`.
    es obligatorio definir la variable. CORS permite `GET`, `POST`, `PATCH`,
    `DELETE` y `OPTIONS`, y las cabeceras `Authorization`, `Content-Type` y
    `Accept`. No se habilitan credenciales.
+7. Configura los límites de solicitudes en `.env`: `RATE_LIMIT_MAX` y
+   `RATE_LIMIT_TTL_MS` establecen el máximo general y su intervalo en
+   milisegundos; `LOGIN_RATE_LIMIT_MAX` y `LOGIN_RATE_LIMIT_TTL_MS` definen el
+   límite de `POST /auth/login`. Los cuatro valores son obligatorios y deben
+   ser enteros positivos. Para que el inicio de sesión tenga una protección
+   más estricta, su máximo debe ser menor que el general y su intervalo igual
+   o mayor que el general. La API responde HTTP `429` al exceder el límite.
 
 La aplicación valida las variables al iniciar y muestra el nombre de la
 variable faltante o inválida, nunca su valor secreto.
@@ -102,8 +109,9 @@ que el registro transaccional del movimiento haya finalizado correctamente.
 `npm run test:e2e` ejecuta pruebas HTTP con un repositorio de usuario en memoria
 y servicios de categorías y movimientos simulados; no requiere MySQL ni
 modifica datos de desarrollo. Estas pruebas ejercitan autenticación,
-autorización por rol, validación de DTO y la especificación Swagger. La
-aplicación normal sí requiere un servidor MySQL configurado en `.env`.
+autorización por rol, validación de DTO, la especificación Swagger y los
+límites generales y de inicio de sesión. La aplicación normal sí requiere un
+servidor MySQL configurado en `.env`.
 
 Las pruebas de integración de movimientos contra MySQL real (`test/movimientos.mysql.e2e-spec.ts`)
 están deshabilitadas por defecto porque usan una base dedicada

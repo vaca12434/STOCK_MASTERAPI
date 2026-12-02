@@ -9,6 +9,10 @@ export interface AppEnvironment {
   DB_NOMBRE: string;
   JWT_SECRET: string;
   JWT_EXPIRACION: JwtExpiration;
+  RATE_LIMIT_MAX: number;
+  RATE_LIMIT_TTL_MS: number;
+  LOGIN_RATE_LIMIT_MAX: number;
+  LOGIN_RATE_LIMIT_TTL_MS: number;
   DB_SINCRONIZAR: boolean;
   ADMIN_EMAIL: string;
   ADMIN_PASSWORD: string;
@@ -180,6 +184,32 @@ export function validateEnvironment(
         ? false
         : undefined;
 
+  const rateLimitMax = positiveInteger(
+    requiredString(env, 'RATE_LIMIT_MAX'),
+    'RATE_LIMIT_MAX',
+  );
+  const rateLimitTtlMs = positiveInteger(
+    requiredString(env, 'RATE_LIMIT_TTL_MS'),
+    'RATE_LIMIT_TTL_MS',
+  );
+  const loginRateLimitMax = positiveInteger(
+    requiredString(env, 'LOGIN_RATE_LIMIT_MAX'),
+    'LOGIN_RATE_LIMIT_MAX',
+  );
+  const loginRateLimitTtlMs = positiveInteger(
+    requiredString(env, 'LOGIN_RATE_LIMIT_TTL_MS'),
+    'LOGIN_RATE_LIMIT_TTL_MS',
+  );
+
+  if (
+    loginRateLimitMax >= rateLimitMax ||
+    loginRateLimitTtlMs < rateLimitTtlMs
+  ) {
+    throw new Error(
+      'El límite de inicio de sesión debe permitir menos solicitudes y usar un intervalo igual o mayor que el límite general.',
+    );
+  }
+
   if (
     env.SMTP_SEGURO !== undefined &&
     env.SMTP_SEGURO !== 'true' &&
@@ -199,6 +229,10 @@ export function validateEnvironment(
     DB_NOMBRE: requiredString(env, 'DB_NOMBRE'),
     JWT_SECRET: jwtSecret,
     JWT_EXPIRACION: parseJwtExpiration(requiredString(env, 'JWT_EXPIRACION')),
+    RATE_LIMIT_MAX: rateLimitMax,
+    RATE_LIMIT_TTL_MS: rateLimitTtlMs,
+    LOGIN_RATE_LIMIT_MAX: loginRateLimitMax,
+    LOGIN_RATE_LIMIT_TTL_MS: loginRateLimitTtlMs,
     DB_SINCRONIZAR: synchronizeValue === 'true',
     ADMIN_EMAIL: requiredAdminEmail(env),
     ADMIN_PASSWORD: requiredAdminPassword(env),
