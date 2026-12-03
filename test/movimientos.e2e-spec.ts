@@ -17,6 +17,7 @@ import { MovimientoRespuesta } from '../src/movimientos/movimiento-respuesta';
 import { MovimientosController } from '../src/movimientos/movimientos.controller';
 import { MovimientosGateway } from '../src/movimientos/movimientos.gateway';
 import { MovimientosService } from '../src/movimientos/movimientos.service';
+import { ComprobanteMovimientoService } from '../src/movimientos/comprobante-movimiento.service';
 
 const TEST_SECRET = 'test-secret-with-at-least-thirty-two-characters';
 
@@ -61,6 +62,10 @@ describe('Movimientos (e2e HTTP, servicio simulado)', () => {
     findOne: jest.Mock;
   };
   let gateway: { notificarMovimientoRegistrado: jest.Mock };
+  let comprobante: {
+    enviar: jest.Mock;
+    enviarAlertaAgotamiento: jest.Mock;
+  };
   let bodeguero: string;
   let admin: string;
   let consultor: string;
@@ -72,6 +77,10 @@ describe('Movimientos (e2e HTTP, servicio simulado)', () => {
       findOne: jest.fn().mockResolvedValue(MOVIMIENTO),
     };
     gateway = { notificarMovimientoRegistrado: jest.fn() };
+    comprobante = {
+      enviar: jest.fn().mockResolvedValue(undefined),
+      enviarAlertaAgotamiento: jest.fn().mockResolvedValue(undefined),
+    };
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [
         PassportModule,
@@ -85,6 +94,7 @@ describe('Movimientos (e2e HTTP, servicio simulado)', () => {
         JwtStrategy,
         { provide: MovimientosService, useValue: servicio },
         { provide: MovimientosGateway, useValue: gateway },
+        { provide: ComprobanteMovimientoService, useValue: comprobante },
         {
           provide: ConfigService,
           useValue: new ConfigService({ JWT_SECRET: TEST_SECRET }),
@@ -116,6 +126,10 @@ describe('Movimientos (e2e HTTP, servicio simulado)', () => {
     servicio.findAll.mockClear().mockResolvedValue([MOVIMIENTO]);
     servicio.findOne.mockClear().mockResolvedValue(MOVIMIENTO);
     gateway.notificarMovimientoRegistrado.mockClear();
+    comprobante.enviar.mockClear().mockResolvedValue(undefined);
+    comprobante.enviarAlertaAgotamiento
+      .mockClear()
+      .mockResolvedValue(undefined);
   });
 
   describe('autenticación', () => {
@@ -196,9 +210,15 @@ describe('Movimientos (e2e HTTP, servicio simulado)', () => {
       expect(gateway.notificarMovimientoRegistrado).toHaveBeenCalledWith(
         MOVIMIENTO,
       );
+      expect(comprobante.enviarAlertaAgotamiento).not.toHaveBeenCalled();
     });
 
     it('registra una salida con el tipo de la ruta', async () => {
+      servicio.crear.mockResolvedValueOnce({
+        ...MOVIMIENTO,
+        tipo: TipoMovimiento.SALIDA,
+        stockActual: 3,
+      });
       await request(app.getHttpServer())
         .post('/movimientos/salidas')
         .set('Authorization', `Bearer ${bodeguero}`)
@@ -211,7 +231,28 @@ describe('Movimientos (e2e HTTP, servicio simulado)', () => {
         5,
       );
       expect(gateway.notificarMovimientoRegistrado).toHaveBeenCalledWith(
-        MOVIMIENTO,
+        expect.objectContaining({ tipo: TipoMovimiento.SALIDA }),
+      );
+      expect(comprobante.enviarAlertaAgotamiento).not.toHaveBeenCalled();
+    });
+
+    it('envía alerta únicamente cuando una salida deja el stock en cero', async () => {
+      const salidaAgotada = {
+        ...MOVIMIENTO,
+        tipo: TipoMovimiento.SALIDA,
+        stockActual: 0,
+      };
+      servicio.crear.mockResolvedValueOnce(salidaAgotada);
+
+      await request(app.getHttpServer())
+        .post('/movimientos/salidas')
+        .set('Authorization', `Bearer ${bodeguero}`)
+        .send({ productoId: 3, cantidad: 10 })
+        .expect(201);
+
+      expect(comprobante.enviarAlertaAgotamiento).toHaveBeenCalledTimes(1);
+      expect(comprobante.enviarAlertaAgotamiento).toHaveBeenCalledWith(
+        salidaAgotada,
       );
     });
 

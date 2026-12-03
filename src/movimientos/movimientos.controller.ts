@@ -96,6 +96,12 @@ export class MovimientosController {
     this.movimientosGateway.notificarMovimientoRegistrado(movimiento);
     this.movimientosGateway.notificarExistenciasActualizadas?.(movimiento);
     await this.comprobanteService?.enviar(movimiento);
+    if (
+      movimiento.tipo === TipoMovimiento.SALIDA &&
+      movimiento.stockActual === 0
+    ) {
+      await this.comprobanteService?.enviarAlertaAgotamiento(movimiento);
+    }
     return movimiento;
   }
 
